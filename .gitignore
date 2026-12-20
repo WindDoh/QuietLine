@@ -1,0 +1,26 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Gradle files
+.gradle/
+build/
+app/build/
+
+# Local configuration (SDK paths, signing keys)
+local.properties
+*.jks
+*.keystore
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.navigation/
+captures/
+.cxx/
+
+# OS files
+.DS_Store
+Thumbs.db

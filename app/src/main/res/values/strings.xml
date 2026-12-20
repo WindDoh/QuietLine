@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">QuietLine</string>
+    <string name="notification_channel_name">Blocked Calls</string>
+    <string name="notification_channel_description">Notifications when QuietLine blocks an unknown caller and prevents voicemail.</string>
+</resources>
