@@ -81,11 +81,12 @@ class QuietLineScreeningService : CallScreeningService() {
         when (settings.blockingMode) {
             BlockingMode.ANSWER_AND_HANG_UP -> {
                 // Silence the call so it doesn't ring while we immediately answer & hang up.
-                // Crucially, do NOT call setDisallowCall(true) / setRejectCall(true) here,
-                // because carriers treat a telecom reject as "busy -> send to voicemail".
+                // Do NOT call setDisallowCall(true), setRejectCall(true), or setSkipNotification(true):
+                // - setDisallowCall/setRejectCall tells the carrier to send the caller to voicemail.
+                // - Android throws IllegalStateException if setSkipNotification(true) is set
+                //   without setDisallowCall(true).
                 val response = CallResponse.Builder()
                     .setSilenceCall(true)
-                    .setSkipNotification(true)
                     .build()
                 respondToCall(callDetails, response)
 
