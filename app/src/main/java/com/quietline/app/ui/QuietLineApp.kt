@@ -39,9 +39,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.quietline.app.data.BlockingMode
 import com.quietline.app.data.CallAction
 import com.quietline.app.data.CallLogEntry
 import com.quietline.app.data.QuietLineSettings
@@ -70,14 +67,13 @@ import java.util.Locale
 data class PermissionStatus(
     val hasCallScreeningRole: Boolean,
     val hasReadContacts: Boolean,
-    val hasAnswerCalls: Boolean,
     val hasReadPhoneState: Boolean,
     val hasReadCallLog: Boolean,
     val hasNotifications: Boolean,
     val hasBatteryUnrestricted: Boolean
 ) {
     val allCoreGranted: Boolean
-        get() = hasCallScreeningRole && hasReadContacts && hasAnswerCalls && hasReadPhoneState
+        get() = hasCallScreeningRole && hasReadContacts && hasReadPhoneState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -200,12 +196,8 @@ private fun StatusTab(
     onRequestBatteryUnrestricted: () -> Unit
 ) {
     val active = settings.protectionEnabled && permissions.allCoreGranted
-    val blockedCount = logs.count {
-        it.action == CallAction.ANSWERED_AND_HUNG_UP ||
-            it.action == CallAction.REJECTED ||
-            it.action == CallAction.FALLBACK_REJECTED
-    }
-    val stoppedVmCount = logs.count { it.action == CallAction.ANSWERED_AND_HUNG_UP }
+    val blockedCount = logs.count { it.action == CallAction.REJECTED }
+    val repeatAllowedCount = logs.count { it.action == CallAction.ALLOWED_REPEAT }
 
     LazyColumn(
         modifier = Modifier
@@ -251,11 +243,7 @@ private fun StatusTab(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (settings.blockingMode == BlockingMode.ANSWER_AND_HANG_UP) {
-                                "Mode: Answer & Hang Up (stops voicemail)"
-                            } else {
-                                "Mode: Reject Only (may go to voicemail)"
-                            },
+                            text = "Silently declines unknown & hidden calls without answering",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -274,13 +262,13 @@ private fun StatusTab(
             ) {
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    label = "Total Blocked",
+                    label = "Total Declined",
                     value = blockedCount.toString()
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    label = "Voicemail Stopped",
-                    value = stoppedVmCount.toString()
+                    label = "Repeat Allowed",
+                    value = repeatAllowedCount.toString()
                 )
             }
         }
@@ -299,7 +287,6 @@ private fun StatusTab(
                     Spacer(Modifier.height(10.dp))
                     PermissionRow("Call Screening Role", permissions.hasCallScreeningRole)
                     PermissionRow("Read Contacts", permissions.hasReadContacts)
-                    PermissionRow("Answer & End Calls (stops voicemail)", permissions.hasAnswerCalls)
                     PermissionRow("Phone State", permissions.hasReadPhoneState)
                     PermissionRow("Call Log (helps read caller ID)", permissions.hasReadCallLog)
                     PermissionRow("Notifications", permissions.hasNotifications)
@@ -316,7 +303,6 @@ private fun StatusTab(
                             }
                         }
                         if (!permissions.hasReadContacts ||
-                            !permissions.hasAnswerCalls ||
                             !permissions.hasReadPhoneState ||
                             !permissions.hasReadCallLog ||
                             !permissions.hasNotifications
@@ -352,19 +338,19 @@ private fun StatusTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "How Voicemail Blocking Works",
+                        text = "How QuietLine Works",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Android's standard Reject action sends a busy signal, which most carriers forward straight to voicemail. In Answer & Hang Up mode, QuietLine silences the ringer, briefly answers, and immediately hangs up so the carrier ends the call instead of sending it to voicemail.",
+                        text = "When an unknown or private number calls, QuietLine silently declines it before your phone rings. Because it never answers the call, it will not interrupt active calls or VoIP meetings like Teams or Zoom.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Note: Some OEM skins restrict background call answering unless the app is also set as default dialer. If that happens, QuietLine falls back cleanly and logs the exact result in the Log tab.",
+                        text = "Note: Declined calls may still be routed to your carrier's voicemail. You can always view declined calls and tap Always Allow in the Log tab.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -452,65 +438,6 @@ private fun RulesTab(
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Blocking Mode",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    BlockingMode.entries.forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onUpdateSettings(settings.copy(blockingMode = mode)) }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            RadioButton(
-                                selected = settings.blockingMode == mode,
-                                onClick = { onUpdateSettings(settings.copy(blockingMode = mode)) }
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Column {
-                                Text(mode.displayName, fontWeight = FontWeight.Medium)
-                                Text(
-                                    mode.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    if (settings.blockingMode == BlockingMode.ANSWER_AND_HANG_UP) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                        Text(
-                            text = "Hang-up delay: ${settings.hangupDelayMs} ms",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Slightly longer delay (450 ms default) helps Verizon VoLTE/5G register the call as answered before disconnecting.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Slider(
-                            value = settings.hangupDelayMs.toFloat(),
-                            onValueChange = {
-                                onUpdateSettings(settings.copy(hangupDelayMs = it.toInt()))
-                            },
-                            valueRange = 150f..800f,
-                            steps = 12
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
                         text = "Screening Rules",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
@@ -524,7 +451,7 @@ private fun RulesTab(
                     )
                     ToggleRow(
                         title = "Block private / hidden numbers",
-                        subtitle = "Blocks restricted, unknown, and blank caller IDs.",
+                        subtitle = "Declines restricted, unknown, and blank caller IDs.",
                         checked = settings.blockPrivateOrHidden,
                         onCheckedChange = { onUpdateSettings(settings.copy(blockPrivateOrHidden = it)) }
                     )
@@ -535,19 +462,17 @@ private fun RulesTab(
                         onCheckedChange = { onUpdateSettings(settings.copy(repeatedCallerBypass = it)) }
                     )
                     ToggleRow(
-                        title = "Notify when a call is blocked",
-                        subtitle = "Shows a quiet notification with the action taken.",
+                        title = "Notify when a call is declined",
+                        subtitle = "Shows a quiet notification with the caller number.",
                         checked = settings.notifyOnBlock,
                         onCheckedChange = { onUpdateSettings(settings.copy(notifyOnBlock = it)) }
                     )
-                    if (settings.blockingMode == BlockingMode.REJECT_ONLY) {
-                        ToggleRow(
-                            title = "Hide blocked calls from Call Log",
-                            subtitle = "Applies to Reject Only mode.",
-                            checked = settings.skipCallLogOnReject,
-                            onCheckedChange = { onUpdateSettings(settings.copy(skipCallLogOnReject = it)) }
-                        )
-                    }
+                    ToggleRow(
+                        title = "Hide declined calls from Call Log",
+                        subtitle = "Keeps declined unknown callers out of your Phone app history.",
+                        checked = settings.skipCallLogOnReject,
+                        onCheckedChange = { onUpdateSettings(settings.copy(skipCallLogOnReject = it)) }
+                    )
                 }
             }
         }
@@ -765,16 +690,12 @@ private fun LogTab(
 @Composable
 private fun ActionBadge(action: CallAction) {
     val bgColor = when (action) {
-        CallAction.ANSWERED_AND_HUNG_UP -> Color(0xFFCCFBF1)
         CallAction.ALLOWED_REPEAT, CallAction.ALLOWED -> Color(0xFFDBEAFE)
-        CallAction.FALLBACK_REJECTED -> Color(0xFFFEF3C7)
-        else -> Color(0xFFFEE2E2)
+        CallAction.REJECTED -> Color(0xFFFEE2E2)
     }
     val textColor = when (action) {
-        CallAction.ANSWERED_AND_HUNG_UP -> Color(0xFF0F766E)
         CallAction.ALLOWED_REPEAT, CallAction.ALLOWED -> Color(0xFF1D4ED8)
-        CallAction.FALLBACK_REJECTED -> Color(0xFFB45309)
-        else -> Color(0xFFB91C1C)
+        CallAction.REJECTED -> Color(0xFFB91C1C)
     }
     Surface(
         shape = CircleShape,

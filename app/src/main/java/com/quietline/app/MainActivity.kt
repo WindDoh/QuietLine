@@ -32,7 +32,6 @@ class MainActivity : ComponentActivity() {
         PermissionStatus(
             hasCallScreeningRole = false,
             hasReadContacts = false,
-            hasAnswerCalls = false,
             hasReadPhoneState = false,
             hasReadCallLog = false,
             hasNotifications = false,
@@ -130,7 +129,6 @@ class MainActivity : ComponentActivity() {
         permissionsState.value = PermissionStatus(
             hasCallScreeningRole = hasScreeningRole,
             hasReadContacts = isGranted(Manifest.permission.READ_CONTACTS),
-            hasAnswerCalls = isGranted(Manifest.permission.ANSWER_PHONE_CALLS),
             hasReadPhoneState = isGranted(Manifest.permission.READ_PHONE_STATE),
             hasReadCallLog = isGranted(Manifest.permission.READ_CALL_LOG),
             hasNotifications = hasNotif,
@@ -154,7 +152,6 @@ class MainActivity : ComponentActivity() {
     private fun requestMissingPermissions() {
         val requested = mutableListOf(
             Manifest.permission.READ_CONTACTS,
-            Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_CALL_LOG
         )

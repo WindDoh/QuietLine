@@ -13,13 +13,8 @@ class QuietLineStore(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadSettings(): QuietLineSettings {
-        val modeName = prefs.getString(KEY_BLOCKING_MODE, BlockingMode.ANSWER_AND_HANG_UP.name)
-        val mode = BlockingMode.entries.firstOrNull { it.name == modeName }
-            ?: BlockingMode.ANSWER_AND_HANG_UP
         return QuietLineSettings(
             protectionEnabled = prefs.getBoolean(KEY_PROTECTION_ENABLED, true),
-            blockingMode = mode,
-            hangupDelayMs = prefs.getInt(KEY_HANGUP_DELAY_MS, 450).coerceIn(100, 1000),
             blockNonContacts = prefs.getBoolean(KEY_BLOCK_NON_CONTACTS, true),
             blockPrivateOrHidden = prefs.getBoolean(KEY_BLOCK_PRIVATE, true),
             repeatedCallerBypass = prefs.getBoolean(KEY_REPEATED_BYPASS, true),
@@ -32,8 +27,6 @@ class QuietLineStore(context: Context) {
     fun saveSettings(settings: QuietLineSettings) {
         prefs.edit()
             .putBoolean(KEY_PROTECTION_ENABLED, settings.protectionEnabled)
-            .putString(KEY_BLOCKING_MODE, settings.blockingMode.name)
-            .putInt(KEY_HANGUP_DELAY_MS, settings.hangupDelayMs)
             .putBoolean(KEY_BLOCK_NON_CONTACTS, settings.blockNonContacts)
             .putBoolean(KEY_BLOCK_PRIVATE, settings.blockPrivateOrHidden)
             .putBoolean(KEY_REPEATED_BYPASS, settings.repeatedCallerBypass)
@@ -158,8 +151,6 @@ class QuietLineStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "quietline_prefs"
         private const val KEY_PROTECTION_ENABLED = "protection_enabled"
-        private const val KEY_BLOCKING_MODE = "blocking_mode"
-        private const val KEY_HANGUP_DELAY_MS = "hangup_delay_ms"
         private const val KEY_BLOCK_NON_CONTACTS = "block_non_contacts"
         private const val KEY_BLOCK_PRIVATE = "block_private"
         private const val KEY_REPEATED_BYPASS = "repeated_bypass"

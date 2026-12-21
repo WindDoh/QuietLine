@@ -53,11 +53,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = when (action) {
-            CallAction.ANSWERED_AND_HUNG_UP -> "Blocked & stopped voicemail"
-            CallAction.FALLBACK_REJECTED -> "Blocked (fallback reject)"
-            else -> "Blocked unknown caller"
-        }
+        val title = "Declined unknown caller"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
