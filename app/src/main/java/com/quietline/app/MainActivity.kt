@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                         store.removeFromBlocklist(num)
                         blocklistState.value = store.loadBlocklist()
                     },
+                    onLookupNumber = { raw -> lookupNumberOnline(raw) },
                     onClearLogs = {
                         store.clearLogs()
                         logsState.value = emptyList()
@@ -164,5 +165,11 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         }
+    }
+
+    private fun lookupNumberOnline(rawNumber: String) {
+        val query = Uri.encode("\"$rawNumber\" spam OR scam")
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query"))
+        runCatching { startActivity(intent) }
     }
 }

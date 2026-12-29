@@ -8,6 +8,7 @@ enum class ScreeningReason(val label: String) {
     PRIVATE_OR_HIDDEN("Private / Hidden"),
     NOT_IN_CONTACTS("Not in Contacts"),
     PROTECTION_PAUSED("Protection Paused"),
+    TEMPORARY_ALLOW("Temporary Allow"),
     ALLOWED_BY_RULE("Allowed by Rule")
 }
 
@@ -29,7 +30,8 @@ data class QuietLineSettings(
     val blockPrivateOrHidden: Boolean = true,
     val repeatedCallerBypass: Boolean = true,
     val repeatedCallerWindowMinutes: Int = 5,
-    val skipCallLogOnReject: Boolean = false
+    val skipCallLogOnReject: Boolean = false,
+    val temporaryAllowUntilMs: Long = 0L
 )
 
 data class CallLogEntry(

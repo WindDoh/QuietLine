@@ -13,14 +13,14 @@ A lightweight, on-device Android app that silently declines unknown, private, an
 
 ## Features
 
-- **Status tab**: master protection toggle, declined / repeat-allowed counters, and one-tap setup checklist:
+- **Status tab**: master protection toggle, **Expecting a Call?** temporary-allow timer (`15m`, `30m`, `1h`, or resume early — Blocklist stays blocked), declined / repeat-allowed counters, and one-tap setup checklist:
   - Call Screening Role (`ROLE_CALL_SCREENING`)
   - Read Contacts (`READ_CONTACTS`)
   - Phone State (`READ_PHONE_STATE`)
   - Call Log (`READ_CALL_LOG`)
   - Unrestricted Battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — prevents Samsung One UI from sleeping QuietLine)
 - **Rules tab**: non-contact & private/hidden toggles, repeated caller bypass, hide declined calls from Call Log toggle, and Allowlist / Blocklist management.
-- **Log tab**: searchable call screening history with STIR/SHAKEN caller-ID verification badges (`Verified`, `Spoofed / Failed`, `Unverified`), a **Repeat Offenders** view grouped by number, and one-tap **Always Allow** / **Block Always** actions.
+- **Log tab**: searchable call screening history with STIR/SHAKEN caller-ID verification badges (`Verified`, `Spoofed / Failed`, `Unverified`), a **Repeat Offenders** view grouped by number, and one-tap **Allow**, **Block**, and **Look Up** (web search) actions.
 - **Adaptive + monochrome launcher icon** (Android 13+ / Samsung One UI themed icon ready) and dedicated notification silhouette icon.
 
 ## Requirements

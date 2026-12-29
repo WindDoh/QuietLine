@@ -19,7 +19,8 @@ class QuietLineStore(context: Context) {
             blockPrivateOrHidden = prefs.getBoolean(KEY_BLOCK_PRIVATE, true),
             repeatedCallerBypass = prefs.getBoolean(KEY_REPEATED_BYPASS, true),
             repeatedCallerWindowMinutes = prefs.getInt(KEY_REPEATED_WINDOW_MIN, 5).coerceIn(1, 30),
-            skipCallLogOnReject = prefs.getBoolean(KEY_SKIP_CALL_LOG, false)
+            skipCallLogOnReject = prefs.getBoolean(KEY_SKIP_CALL_LOG, false),
+            temporaryAllowUntilMs = prefs.getLong(KEY_TEMP_ALLOW_UNTIL_MS, 0L)
         )
     }
 
@@ -31,6 +32,7 @@ class QuietLineStore(context: Context) {
             .putBoolean(KEY_REPEATED_BYPASS, settings.repeatedCallerBypass)
             .putInt(KEY_REPEATED_WINDOW_MIN, settings.repeatedCallerWindowMinutes)
             .putBoolean(KEY_SKIP_CALL_LOG, settings.skipCallLogOnReject)
+            .putLong(KEY_TEMP_ALLOW_UNTIL_MS, settings.temporaryAllowUntilMs)
             .apply()
     }
 
@@ -159,6 +161,7 @@ class QuietLineStore(context: Context) {
         private const val KEY_REPEATED_BYPASS = "repeated_bypass"
         private const val KEY_REPEATED_WINDOW_MIN = "repeated_window_min"
         private const val KEY_SKIP_CALL_LOG = "skip_call_log"
+        private const val KEY_TEMP_ALLOW_UNTIL_MS = "temp_allow_until_ms"
         private const val KEY_ALLOWLIST = "allowlist"
         private const val KEY_BLOCKLIST = "blocklist"
         private const val KEY_RECENT_CALLERS = "recent_callers"

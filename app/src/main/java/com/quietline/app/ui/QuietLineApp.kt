@@ -97,6 +97,7 @@ fun QuietLineApp(
     onRemoveAllowlist: (String) -> Unit,
     onAddBlocklist: (String) -> Unit,
     onRemoveBlocklist: (String) -> Unit,
+    onLookupNumber: (String) -> Unit,
     onClearLogs: () -> Unit,
     onRefreshState: () -> Unit
 ) {
@@ -165,6 +166,13 @@ fun QuietLineApp(
                     onToggleProtection = { enabled ->
                         onUpdateSettings(settings.copy(protectionEnabled = enabled))
                     },
+                    onStartTemporaryAllow = { minutes ->
+                        val until = System.currentTimeMillis() + minutes * 60_000L
+                        onUpdateSettings(settings.copy(temporaryAllowUntilMs = until))
+                    },
+                    onCancelTemporaryAllow = {
+                        onUpdateSettings(settings.copy(temporaryAllowUntilMs = 0L))
+                    },
                     onRequestCallScreeningRole = onRequestCallScreeningRole,
                     onRequestPermissions = onRequestPermissions,
                     onRequestBatteryUnrestricted = onRequestBatteryUnrestricted
@@ -184,7 +192,8 @@ fun QuietLineApp(
                 2 -> LogTab(
                     logs = logs,
                     onAllowNumber = onAddAllowlist,
-                    onBlockNumber = onAddBlocklist
+                    onBlockNumber = onAddBlocklist,
+                    onLookupNumber = onLookupNumber
                 )
             }
         }
@@ -197,13 +206,18 @@ private fun StatusTab(
     permissions: PermissionStatus,
     logs: List<CallLogEntry>,
     onToggleProtection: (Boolean) -> Unit,
+    onStartTemporaryAllow: (Int) -> Unit,
+    onCancelTemporaryAllow: () -> Unit,
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
     onRequestBatteryUnrestricted: () -> Unit
 ) {
+    val nowMs = System.currentTimeMillis()
+    val tempAllowActive = settings.temporaryAllowUntilMs > nowMs
     val active = settings.protectionEnabled && permissions.allCoreGranted
     val blockedCount = logs.count { it.action == CallAction.REJECTED }
     val repeatAllowedCount = logs.count { it.action == CallAction.ALLOWED_REPEAT }
+    val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     LazyColumn(
         modifier = Modifier
@@ -235,6 +249,7 @@ private fun StatusTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = when {
+                                active && tempAllowActive -> "Temporary Allow Active"
                                 active -> "Protection Active"
                                 !settings.protectionEnabled -> "Protection Paused"
                                 else -> "Setup Required"
@@ -249,7 +264,11 @@ private fun StatusTab(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Silently declines unknown & hidden calls without answering",
+                            text = if (tempAllowActive) {
+                                "Allowing unknown calls until ${timeFormatter.format(Date(settings.temporaryAllowUntilMs))}"
+                            } else {
+                                "Silently declines unknown & hidden calls without answering"
+                            },
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -257,6 +276,67 @@ private fun StatusTab(
                         checked = settings.protectionEnabled,
                         onCheckedChange = onToggleProtection
                     )
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Expecting a Call?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    if (tempAllowActive) {
+                        val minutesLeft = ((settings.temporaryAllowUntilMs - nowMs) / 60_000L).coerceAtLeast(1)
+                        Text(
+                            text = "Unknown callers can ring through for about $minutesLeft more min (until ${timeFormatter.format(Date(settings.temporaryAllowUntilMs))}). Blocklist numbers stay blocked.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = onCancelTemporaryAllow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Resume Blocking Now")
+                        }
+                    } else {
+                        Text(
+                            text = "Temporarily allow unknown numbers to ring through, then resume automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onStartTemporaryAllow(15) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("15m")
+                            }
+                            OutlinedButton(
+                                onClick = { onStartTemporaryAllow(30) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("30m")
+                            }
+                            OutlinedButton(
+                                onClick = { onStartTemporaryAllow(60) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("1h")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -599,7 +679,8 @@ private fun NumberListCard(
 private fun LogTab(
     logs: List<CallLogEntry>,
     onAllowNumber: (String) -> Unit,
-    onBlockNumber: (String) -> Unit
+    onBlockNumber: (String) -> Unit,
+    onLookupNumber: (String) -> Unit
 ) {
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
     var searchQuery by remember { mutableStateOf("") }
@@ -738,15 +819,18 @@ private fun LogTab(
                                 }
                                 if (entry.rawNumber.isNotBlank() && entry.action != CallAction.ALLOWED_REPEAT) {
                                     Spacer(Modifier.height(6.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Button(
                                             onClick = { onAllowNumber(entry.rawNumber) },
                                             colors = ButtonDefaults.outlinedButtonColors()
                                         ) {
-                                            Text("Always Allow")
+                                            Text("Allow")
                                         }
                                         TextButton(onClick = { onBlockNumber(entry.rawNumber) }) {
-                                            Text("Block Always")
+                                            Text("Block")
+                                        }
+                                        TextButton(onClick = { onLookupNumber(entry.rawNumber) }) {
+                                            Text("Look Up")
                                         }
                                     }
                                 }
@@ -780,7 +864,8 @@ private fun LogTab(
                             offender = offender,
                             formattedTime = formatter.format(Date(offender.lastTimestampMs)),
                             onAllowNumber = onAllowNumber,
-                            onBlockNumber = onBlockNumber
+                            onBlockNumber = onBlockNumber,
+                            onLookupNumber = onLookupNumber
                         )
                     }
                     item { Spacer(Modifier.height(8.dp)) }
@@ -795,7 +880,8 @@ private fun RepeatOffenderCard(
     offender: RepeatOffender,
     formattedTime: String,
     onAllowNumber: (String) -> Unit,
-    onBlockNumber: (String) -> Unit
+    onBlockNumber: (String) -> Unit,
+    onLookupNumber: (String) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -838,15 +924,18 @@ private fun RepeatOffenderCard(
             }
             if (offender.rawNumber.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
                         onClick = { onAllowNumber(offender.rawNumber) },
                         colors = ButtonDefaults.outlinedButtonColors()
                     ) {
-                        Text("Always Allow")
+                        Text("Allow")
                     }
                     TextButton(onClick = { onBlockNumber(offender.rawNumber) }) {
-                        Text("Block Always")
+                        Text("Block")
+                    }
+                    TextButton(onClick = { onLookupNumber(offender.rawNumber) }) {
+                        Text("Look Up")
                     }
                 }
             }

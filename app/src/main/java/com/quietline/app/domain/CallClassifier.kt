@@ -31,9 +31,14 @@ object CallClassifier {
             return ScreeningDecision(shouldBlock = false, reason = ScreeningReason.ALLOWLIST)
         }
 
-        // 2. Explicit Blocklist overrides Contacts
+        // 2. Explicit Blocklist overrides Contacts and temporary allow
         if (normalized.isNotEmpty() && blocklist.any { PhoneNumberUtils.numbersMatch(it, normalized) }) {
             return ScreeningDecision(shouldBlock = true, reason = ScreeningReason.BLOCKLIST)
+        }
+
+        // 2b. Temporary Allow ("Expecting a call" timer)
+        if (settings.temporaryAllowUntilMs > nowMs) {
+            return ScreeningDecision(shouldBlock = false, reason = ScreeningReason.TEMPORARY_ALLOW)
         }
 
         // 3. Private / Hidden / Restricted / Unknown caller ID

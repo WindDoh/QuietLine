@@ -157,6 +157,51 @@ class CallClassifierTest {
     }
 
     @Test
+    fun temporaryAllow_allowsUnknownButStillBlocksBlocklist() {
+        val now = 100_000L
+        val tempAllowSettings = defaultSettings.copy(temporaryAllowUntilMs = now + 60_000L)
+
+        val unknownAllowed = CallClassifier.classify(
+            phoneNumber = "+15554443333",
+            isHiddenOrPrivate = false,
+            isInContacts = false,
+            allowlist = emptySet(),
+            blocklist = emptySet(),
+            lastCallTimestampMs = null,
+            nowMs = now,
+            settings = tempAllowSettings
+        )
+        assertFalse(unknownAllowed.shouldBlock)
+        assertEquals(ScreeningReason.TEMPORARY_ALLOW, unknownAllowed.reason)
+
+        val blocklistedStillBlocked = CallClassifier.classify(
+            phoneNumber = "+15554443333",
+            isHiddenOrPrivate = false,
+            isInContacts = false,
+            allowlist = emptySet(),
+            blocklist = setOf("+15554443333"),
+            lastCallTimestampMs = null,
+            nowMs = now,
+            settings = tempAllowSettings
+        )
+        assertTrue(blocklistedStillBlocked.shouldBlock)
+        assertEquals(ScreeningReason.BLOCKLIST, blocklistedStillBlocked.reason)
+
+        val afterExpiry = CallClassifier.classify(
+            phoneNumber = "+15554443333",
+            isHiddenOrPrivate = false,
+            isInContacts = false,
+            allowlist = emptySet(),
+            blocklist = emptySet(),
+            lastCallTimestampMs = null,
+            nowMs = now + 60_001L,
+            settings = tempAllowSettings
+        )
+        assertTrue(afterExpiry.shouldBlock)
+        assertEquals(ScreeningReason.NOT_IN_CONTACTS, afterExpiry.reason)
+    }
+
+    @Test
     fun phoneNumberUtils_normalizesAndMatches() {
         assertEquals("+15551234567", PhoneNumberUtils.normalize(" +1 (555) 123-4567 "))
         assertTrue(PhoneNumberUtils.numbersMatch("+15551234567", "(555) 123-4567"))
