@@ -18,9 +18,8 @@ A lightweight, on-device Android app that silently declines unknown, private, an
   - Read Contacts (`READ_CONTACTS`)
   - Phone State (`READ_PHONE_STATE`)
   - Call Log (`READ_CALL_LOG`)
-  - Notifications (`POST_NOTIFICATIONS`)
   - Unrestricted Battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — prevents Samsung One UI from sleeping QuietLine)
-- **Rules tab**: non-contact & private/hidden toggles, repeated caller bypass, notification toggle, hide declined calls from Call Log toggle, and Allowlist / Blocklist management.
+- **Rules tab**: non-contact & private/hidden toggles, repeated caller bypass, hide declined calls from Call Log toggle, and Allowlist / Blocklist management.
 - **Log tab**: chronological call screening history with outcome badges and a one-tap **Always Allow** action.
 - **Adaptive + monochrome launcher icon** (Android 13+ / Samsung One UI themed icon ready) and dedicated notification silhouette icon.
 

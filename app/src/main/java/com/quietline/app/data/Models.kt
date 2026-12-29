@@ -23,8 +23,7 @@ data class QuietLineSettings(
     val blockPrivateOrHidden: Boolean = true,
     val repeatedCallerBypass: Boolean = true,
     val repeatedCallerWindowMinutes: Int = 5,
-    val skipCallLogOnReject: Boolean = false,
-    val notifyOnBlock: Boolean = true
+    val skipCallLogOnReject: Boolean = false
 )
 
 data class CallLogEntry(

@@ -69,7 +69,6 @@ data class PermissionStatus(
     val hasReadContacts: Boolean,
     val hasReadPhoneState: Boolean,
     val hasReadCallLog: Boolean,
-    val hasNotifications: Boolean,
     val hasBatteryUnrestricted: Boolean
 ) {
     val allCoreGranted: Boolean
@@ -289,7 +288,6 @@ private fun StatusTab(
                     PermissionRow("Read Contacts", permissions.hasReadContacts)
                     PermissionRow("Phone State", permissions.hasReadPhoneState)
                     PermissionRow("Call Log (helps read caller ID)", permissions.hasReadCallLog)
-                    PermissionRow("Notifications", permissions.hasNotifications)
                     PermissionRow("Unrestricted Battery (prevents Samsung sleep)", permissions.hasBatteryUnrestricted)
 
                     Spacer(Modifier.height(12.dp))
@@ -304,8 +302,7 @@ private fun StatusTab(
                         }
                         if (!permissions.hasReadContacts ||
                             !permissions.hasReadPhoneState ||
-                            !permissions.hasReadCallLog ||
-                            !permissions.hasNotifications
+                            !permissions.hasReadCallLog
                         ) {
                             OutlinedButton(
                                 onClick = onRequestPermissions,
@@ -460,12 +457,6 @@ private fun RulesTab(
                         subtitle = "Allows a 2nd call within ${settings.repeatedCallerWindowMinutes} min for emergencies.",
                         checked = settings.repeatedCallerBypass,
                         onCheckedChange = { onUpdateSettings(settings.copy(repeatedCallerBypass = it)) }
-                    )
-                    ToggleRow(
-                        title = "Notify when a call is declined",
-                        subtitle = "Shows a quiet notification with the caller number.",
-                        checked = settings.notifyOnBlock,
-                        onCheckedChange = { onUpdateSettings(settings.copy(notifyOnBlock = it)) }
                     )
                     ToggleRow(
                         title = "Hide declined calls from Call Log",

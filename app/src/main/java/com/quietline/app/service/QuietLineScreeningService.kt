@@ -95,14 +95,5 @@ class QuietLineScreeningService : CallScreeningService() {
                 detail = "Declined silently before ringing"
             )
         )
-
-        if (settings.notifyOnBlock) {
-            NotificationHelper.notifyBlockedCall(
-                context = applicationContext,
-                displayNumber = displayNumber,
-                action = CallAction.REJECTED,
-                reason = decision.reason.label
-            )
-        }
     }
 }

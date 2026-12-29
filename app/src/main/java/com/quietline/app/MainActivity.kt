@@ -18,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.quietline.app.data.CallLogEntry
 import com.quietline.app.data.QuietLineSettings
 import com.quietline.app.data.QuietLineStore
-import com.quietline.app.service.NotificationHelper
 import com.quietline.app.ui.PermissionStatus
 import com.quietline.app.ui.QuietLineApp
 import com.quietline.app.ui.theme.QuietLineTheme
@@ -34,7 +33,6 @@ class MainActivity : ComponentActivity() {
             hasReadContacts = false,
             hasReadPhoneState = false,
             hasReadCallLog = false,
-            hasNotifications = false,
             hasBatteryUnrestricted = false
         )
     )
@@ -57,7 +55,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = QuietLineStore(applicationContext)
-        NotificationHelper.ensureChannel(applicationContext)
         refreshState()
 
         setContent {
@@ -117,12 +114,6 @@ class MainActivity : ComponentActivity() {
         val roleManager = getSystemService(RoleManager::class.java)
         val hasScreeningRole = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
 
-        val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            isGranted(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            true
-        }
-
         val powerManager = getSystemService(PowerManager::class.java)
         val hasBatteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(packageName) == true
 
@@ -131,7 +122,6 @@ class MainActivity : ComponentActivity() {
             hasReadContacts = isGranted(Manifest.permission.READ_CONTACTS),
             hasReadPhoneState = isGranted(Manifest.permission.READ_PHONE_STATE),
             hasReadCallLog = isGranted(Manifest.permission.READ_CALL_LOG),
-            hasNotifications = hasNotif,
             hasBatteryUnrestricted = hasBatteryUnrestricted
         )
     }
@@ -155,9 +145,6 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_CALL_LOG
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requested.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
         val missing = requested.filterNot { isGranted(it) }
         if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
