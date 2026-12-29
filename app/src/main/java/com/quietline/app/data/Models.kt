@@ -17,6 +17,12 @@ enum class CallAction(val label: String) {
     REJECTED("Declined")
 }
 
+enum class VerificationStatus(val label: String) {
+    VERIFIED("Verified"),
+    FAILED("Spoofed / Failed"),
+    NOT_VERIFIED("Unverified")
+}
+
 data class QuietLineSettings(
     val protectionEnabled: Boolean = true,
     val blockNonContacts: Boolean = true,
@@ -33,7 +39,8 @@ data class CallLogEntry(
     val timestampMs: Long,
     val reason: ScreeningReason,
     val action: CallAction,
-    val detail: String = ""
+    val detail: String = "",
+    val verificationStatus: VerificationStatus = VerificationStatus.NOT_VERIFIED
 )
 
 data class ScreeningDecision(

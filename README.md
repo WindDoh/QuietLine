@@ -20,7 +20,7 @@ A lightweight, on-device Android app that silently declines unknown, private, an
   - Call Log (`READ_CALL_LOG`)
   - Unrestricted Battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — prevents Samsung One UI from sleeping QuietLine)
 - **Rules tab**: non-contact & private/hidden toggles, repeated caller bypass, hide declined calls from Call Log toggle, and Allowlist / Blocklist management.
-- **Log tab**: chronological call screening history with outcome badges and a one-tap **Always Allow** action.
+- **Log tab**: searchable call screening history with STIR/SHAKEN caller-ID verification badges (`Verified`, `Spoofed / Failed`, `Unverified`), a **Repeat Offenders** view grouped by number, and one-tap **Always Allow** / **Block Always** actions.
 - **Adaptive + monochrome launcher icon** (Android 13+ / Samsung One UI themed icon ready) and dedicated notification silhouette icon.
 
 ## Requirements

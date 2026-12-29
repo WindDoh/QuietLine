@@ -106,6 +106,9 @@ class QuietLineStore(context: Context) {
                         ?: ScreeningReason.NOT_IN_CONTACTS
                     val action = CallAction.entries.firstOrNull { it.name == o.optString("action") }
                         ?: CallAction.REJECTED
+                    val verification = VerificationStatus.entries.firstOrNull {
+                        it.name == o.optString("verificationStatus")
+                    } ?: VerificationStatus.NOT_VERIFIED
                     add(
                         CallLogEntry(
                             id = o.optString("id", UUID.randomUUID().toString()),
@@ -114,7 +117,8 @@ class QuietLineStore(context: Context) {
                             timestampMs = o.optLong("timestampMs"),
                             reason = reason,
                             action = action,
-                            detail = o.optString("detail")
+                            detail = o.optString("detail"),
+                            verificationStatus = verification
                         )
                     )
                 }
@@ -137,6 +141,7 @@ class QuietLineStore(context: Context) {
                     .put("reason", e.reason.name)
                     .put("action", e.action.name)
                     .put("detail", e.detail)
+                    .put("verificationStatus", e.verificationStatus.name)
             )
         }
         prefs.edit().putString(KEY_CALL_LOGS, arr.toString()).apply()

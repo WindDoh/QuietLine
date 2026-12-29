@@ -1,12 +1,15 @@
 package com.quietline.app.service
 
+import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import android.telecom.Connection
 import android.telecom.TelecomManager
 import com.quietline.app.data.CallAction
 import com.quietline.app.data.CallLogEntry
 import com.quietline.app.data.QuietLineStore
 import com.quietline.app.data.ScreeningReason
+import com.quietline.app.data.VerificationStatus
 import com.quietline.app.domain.CallClassifier
 import com.quietline.app.domain.PhoneNumberUtils
 import java.util.UUID
@@ -55,6 +58,7 @@ class QuietLineScreeningService : CallScreeningService() {
         }
 
         val displayNumber = PhoneNumberUtils.displayLabel(rawNumber, isHiddenOrPrivate)
+        val verificationStatus = readVerificationStatus(callDetails)
 
         if (!decision.shouldBlock) {
             respondToCall(callDetails, CallResponse.Builder().build())
@@ -67,7 +71,8 @@ class QuietLineScreeningService : CallScreeningService() {
                         timestampMs = nowMs,
                         reason = decision.reason,
                         action = CallAction.ALLOWED_REPEAT,
-                        detail = "Called again within ${settings.repeatedCallerWindowMinutes} min"
+                        detail = "Called again within ${settings.repeatedCallerWindowMinutes} min",
+                        verificationStatus = verificationStatus
                     )
                 )
             }
@@ -92,8 +97,20 @@ class QuietLineScreeningService : CallScreeningService() {
                 timestampMs = nowMs,
                 reason = decision.reason,
                 action = CallAction.REJECTED,
-                detail = "Declined silently before ringing"
+                detail = "Declined silently before ringing",
+                verificationStatus = verificationStatus
             )
         )
+    }
+
+    private fun readVerificationStatus(callDetails: Call.Details): VerificationStatus {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return VerificationStatus.NOT_VERIFIED
+        }
+        return when (callDetails.callerNumberVerificationStatus) {
+            Connection.VERIFICATION_STATUS_PASSED -> VerificationStatus.VERIFIED
+            Connection.VERIFICATION_STATUS_FAILED -> VerificationStatus.FAILED
+            else -> VerificationStatus.NOT_VERIFIED
+        }
     }
 }

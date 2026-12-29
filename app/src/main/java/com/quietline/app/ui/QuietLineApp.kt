@@ -20,9 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhoneDisabled
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
@@ -31,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import com.quietline.app.data.CallAction
 import com.quietline.app.data.CallLogEntry
 import com.quietline.app.data.QuietLineSettings
+import com.quietline.app.data.VerificationStatus
+import com.quietline.app.domain.CallLogAnalytics
+import com.quietline.app.domain.RepeatOffender
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -177,7 +183,8 @@ fun QuietLineApp(
 
                 2 -> LogTab(
                     logs = logs,
-                    onAllowNumber = onAddAllowlist
+                    onAllowNumber = onAddAllowlist,
+                    onBlockNumber = onAddBlocklist
                 )
             }
         }
@@ -591,9 +598,19 @@ private fun NumberListCard(
 @Composable
 private fun LogTab(
     logs: List<CallLogEntry>,
-    onAllowNumber: (String) -> Unit
+    onAllowNumber: (String) -> Unit,
+    onBlockNumber: (String) -> Unit
 ) {
     val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var showRepeatOffenders by remember { mutableStateOf(false) }
+
+    val filteredLogs = remember(logs, searchQuery) {
+        CallLogAnalytics.filterLogs(logs, searchQuery)
+    }
+    val repeatOffenders = remember(filteredLogs) {
+        CallLogAnalytics.groupRepeatOffenders(filteredLogs)
+    }
 
     if (logs.isEmpty()) {
         Box(
@@ -617,7 +634,7 @@ private fun LogTab(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Unknown callers blocked by QuietLine will appear here with the exact action taken.",
+                    text = "Unknown callers declined by QuietLine will appear here with STIR/SHAKEN verification status.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -626,55 +643,235 @@ private fun LogTab(
         return
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        item { Spacer(Modifier.height(4.dp)) }
-        items(logs, key = { it.id }) { entry ->
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = entry.displayNumber,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        ActionBadge(entry.action)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Search number, spoofed, verified...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear search")
                     }
-                    Spacer(Modifier.height(4.dp))
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !showRepeatOffenders,
+                onClick = { showRepeatOffenders = false },
+                label = { Text("Recent (${filteredLogs.size})") }
+            )
+            FilterChip(
+                selected = showRepeatOffenders,
+                onClick = { showRepeatOffenders = true },
+                label = { Text("Repeat Offenders (${repeatOffenders.size})") }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
+        if (!showRepeatOffenders) {
+            if (filteredLogs.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = "${entry.reason.label} • ${formatter.format(Date(entry.timestampMs))}",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "No calls match \"$searchQuery\"",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (entry.detail.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = entry.detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredLogs, key = { it.id }) { entry ->
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = entry.displayNumber,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    ActionBadge(entry.action)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    VerificationBadge(entry.verificationStatus)
+                                    Text(
+                                        text = "${entry.reason.label} • ${formatter.format(Date(entry.timestampMs))}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (entry.detail.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = entry.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (entry.rawNumber.isNotBlank() && entry.action != CallAction.ALLOWED_REPEAT) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { onAllowNumber(entry.rawNumber) },
+                                            colors = ButtonDefaults.outlinedButtonColors()
+                                        ) {
+                                            Text("Always Allow")
+                                        }
+                                        TextButton(onClick = { onBlockNumber(entry.rawNumber) }) {
+                                            Text("Block Always")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
+                }
+            }
+        } else {
+            if (repeatOffenders.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No repeat offenders yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(repeatOffenders, key = { it.key }) { offender ->
+                        RepeatOffenderCard(
+                            offender = offender,
+                            formattedTime = formatter.format(Date(offender.lastTimestampMs)),
+                            onAllowNumber = onAllowNumber,
+                            onBlockNumber = onBlockNumber
                         )
                     }
-                    if (entry.rawNumber.isNotBlank() && entry.action != CallAction.ALLOWED_REPEAT) {
-                        Spacer(Modifier.height(6.dp))
-                        Button(
-                            onClick = { onAllowNumber(entry.rawNumber) },
-                            colors = ButtonDefaults.outlinedButtonColors()
-                        ) {
-                            Text("Always Allow")
-                        }
+                    item { Spacer(Modifier.height(8.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepeatOffenderCard(
+    offender: RepeatOffender,
+    formattedTime: String,
+    onAllowNumber: (String) -> Unit,
+    onBlockNumber: (String) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = offender.displayNumber,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFEE2E2)
+                ) {
+                    Text(
+                        text = "${offender.count}x declined",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFB91C1C),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VerificationBadge(offender.lastVerification)
+                Text(
+                    text = "Last: $formattedTime",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (offender.rawNumber.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onAllowNumber(offender.rawNumber) },
+                        colors = ButtonDefaults.outlinedButtonColors()
+                    ) {
+                        Text("Always Allow")
+                    }
+                    TextButton(onClick = { onBlockNumber(offender.rawNumber) }) {
+                        Text("Block Always")
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun VerificationBadge(status: VerificationStatus) {
+    val (bgColor, textColor) = when (status) {
+        VerificationStatus.VERIFIED -> Color(0xFFCCFBF1) to Color(0xFF0F766E)
+        VerificationStatus.FAILED -> Color(0xFFFECACA) to Color(0xFF991B1B)
+        VerificationStatus.NOT_VERIFIED -> Color(0xFFE2E8F0) to Color(0xFF475569)
+    }
+    Surface(
+        shape = CircleShape,
+        color = bgColor
+    ) {
+        Text(
+            text = status.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }
 
